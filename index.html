@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Póker con Amigos</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #1c2833; color: white; text-align: center; padding: 40px 20px; margin: 0;}
+        .contenedor { background-color: #273746; padding: 30px; border-radius: 10px; max-width: 400px; margin: auto; box-shadow: 0 8px 16px rgba(0,0,0,0.5); }
+        input { display: block; width: calc(100% - 20px); margin: 10px auto; padding: 10px; border-radius: 5px; border: 1px solid #566573; background-color: #17202a; color: white;}
+        button { display: block; width: 100%; margin: 15px auto 5px; padding: 12px; border-radius: 5px; border: none; background-color: #27ae60; color: white; cursor: pointer; font-weight: bold; font-size: 16px;}
+        button:hover { background-color: #2ecc71; }
+        #btn-unirse { background-color: #2980b9; }
+        #btn-unirse:hover { background-color: #3498db; }
+        .oculto { display: none !important; }
+        ul { list-style-type: none; padding: 0; }
+        li { background: #117a65; margin: 8px 0; padding: 12px; border-radius: 5px; font-weight: bold; display: flex; justify-content: space-between;}
+        
+        /* Estilos clave para que los asientos no floten rotos */
+        .asiento { position: absolute; background-color: #2c3e50; border: 3px solid #f39c12; border-radius: 10px; padding: 5px 10px; text-align: center; min-width: 90px; color: white; box-shadow: 0 4px 8px rgba(0,0,0,0.4); }
+    </style>
+</head>
+<body>
+    <h1>♠️ Póker con Amigos ♥️</h1>
+
+    <div id="pantalla-lobby" class="contenedor">
+        <h2>Entrar a la Mesa</h2>
+        <input type="text" id="nombreJugador" placeholder="Tu Nombre">
+        <input type="text" id="nombreSala" placeholder="Nombre de la Sala">
+        <input type="password" id="password" placeholder="Contraseña">
+        <hr style="border-color: #566573; margin: 25px 0 15px;">
+        <p style="font-size: 13px; color: #abb2b9;">Solo si vas a crear la sala:</p>
+        <input type="number" id="saldo" placeholder="Fichas Iniciales (Mín: 1000)" min="1000">
+        <button id="btn-crear">Crear Sala</button>
+        <button id="btn-unirse">Unirse a Sala</button>
+    </div>
+
+    <div id="pantalla-espera" class="contenedor oculto">
+        <h2 id="titulo-sala">Sala: ---</h2>
+        <p style="color: #f39c12;">Esperando jugadores...</p>
+        <ul id="lista-jugadores"></ul>
+        <button id="btn-iniciar" class="oculto" disabled style="background-color: #e74c3c; margin-top: 20px;">Iniciar Partida</button>
+    </div>
+
+    <div id="pantalla-mesa" class="contenedor oculto" style="max-width: 800px;">
+        <button id="btn-siguiente-mano" class="oculto" style="background-color: #9b59b6; margin-bottom: 15px;">
+            🔮 Repartir Siguiente Mano (Creador)
+        </button>
+
+        <div id="mesa-poker" style="background: #117a65; border: 10px solid #5d6d7e; border-radius: 120px; height: 320px; position: relative; margin: 40px 0; box-shadow: inset 0 0 50px rgba(0,0,0,0.5);">
+            <div id="centro-mesa" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;">
+                <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                    <div class="carta-comunitaria" style="width: 45px; height: 65px; border: 2px dashed rgba(255,255,255,0.3); border-radius: 5px;"></div>
+                    <div class="carta-comunitaria" style="width: 45px; height: 65px; border: 2px dashed rgba(255,255,255,0.3); border-radius: 5px;"></div>
+                    <div class="carta-comunitaria" style="width: 45px; height: 65px; border: 2px dashed rgba(255,255,255,0.3); border-radius: 5px;"></div>
+                    <div class="carta-comunitaria" style="width: 45px; height: 65px; border: 2px dashed rgba(255,255,255,0.3); border-radius: 5px;"></div>
+                    <div class="carta-comunitaria" style="width: 45px; height: 65px; border: 2px dashed rgba(255,255,255,0.3); border-radius: 5px;"></div>
+                </div>
+                <div id="bote" style="font-weight: bold; color: #f1c40f; font-size: 18px; background: rgba(0,0,0,0.4); padding: 5px; border-radius: 5px;">Bote: 🪙 0</div>
+            </div>
+            
+            <div id="asientos-jugadores"></div>
+        </div>
+
+        <div style="display: flex; gap: 20px; text-align: left;">
+            <div id="controles-juego" style="flex: 1; background: #17202a; padding: 15px; border-radius: 10px;">
+                <h3 style="margin-top: 0;">Tus Acciones</h3>
+                <div id="contenedor-mano-privada"></div>
+                <button id="btn-fold" disabled style="background: #c0392b; margin: 5px 0;">Retirarse (Fold)</button>
+                <button id="btn-call" disabled style="background: #2980b9; margin: 5px 0;">Igualar (Call)</button>
+                <button id="btn-raise" disabled style="background: #f39c12; margin: 5px 0;">Subir (Raise)</button>
+            </div>
+            
+            <div id="chat-mesa" style="flex: 1; background: #17202a; padding: 15px; border-radius: 10px; display: flex; flex-direction: column;">
+                <h3 style="margin-top: 0;">Mesa Chat</h3>
+                <div id="mensajes-chat" style="flex: 1; height: 120px; background: #000; overflow-y: auto; padding: 5px; font-size: 13px; margin-bottom: 10px; border-radius: 5px; color: #fff;"></div>
+                <div style="display: flex; gap: 5px;">
+                    <input type="text" id="input-chat" placeholder="Escribir..." style="margin: 0; width: 100%;">
+                    <button id="btn-enviar-chat" style="margin: 0; width: auto; padding: 10px;">></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+    const socket = io();
+
+    const pantallaLobby = document.getElementById('pantalla-lobby');
+const pantallaEspera = document.getElementById('pantalla-espera');
+const tituloSala = document.getElementById('titulo-sala');
+const listaJugadores = document.getElementById('lista-jugadores');
+const btnIniciar = document.getElementById('btn-iniciar');
+const btnSiguienteMano = document.getElementById('btn-siguiente-mano');
+const pantallaMesa = document.getElementById('pantalla-mesa');
+const asientosJugadores = document.getElementById('asientos-jugadores');
+
+let miSalaActual = '';
+let soyCreador = false;
+
+// ==========================================
+// NUEVO: LEER LA URL AL CARGAR LA PÁGINA
+// ==========================================
+window.addEventListener('DOMContentLoaded', () => {
+    const parametros = new URLSearchParams(window.location.search);
+    const salaInyectada = parametros.get('sala');
+    
+    if (salaInyectada) {
+        // Si la URL tiene "?sala=Nombre", lo ponemos automáticamente en el input
+        const inputSala = document.getElementById('nombreSala');
+        if (inputSala) {
+            inputSala.value = salaInyectada;
+            // Le damos un toque visual para que el usuario note que ya está invitada
+            inputSala.style.borderColor = '#2ecc71';
+            inputSala.style.backgroundColor = '#1abc9c20';
+        }
+    }
+});
+
+// CREAR SALA
+document.getElementById('btn-crear').addEventListener('click', () => {
+    const datos = {
+        nombreJugador: document.getElementById('nombreJugador').value.trim(),
+        nombreSala: document.getElementById('nombreSala').value.trim(),
+        password: document.getElementById('password').value,
+        saldoInicial: document.getElementById('saldo').value || 1000 
+    };
+    if (!datos.nombreJugador || !datos.nombreSala) return alert("Falta completar campos.");
+    socket.emit('crear_sala', datos);
+});
+
+// UNIRSE A SALA
+document.getElementById('btn-unirse').addEventListener('click', () => {
+    const datos = {
+        nombreJugador: document.getElementById('nombreJugador').value.trim(),
+        nombreSala: document.getElementById('nombreSala').value.trim(),
+        password: document.getElementById('password').value
+    };
+    if (!datos.nombreJugador || !datos.nombreSala) return alert("Falta completar campos.");
+    socket.emit('unirse_sala', datos);
+});
+
+btnIniciar.addEventListener('click', () => socket.emit('iniciar_partida', miSalaActual));
+btnSiguienteMano.addEventListener('click', () => {
+    btnSiguienteMano.classList.add('oculto');
+    socket.emit('siguiente_mano', miSalaActual);
+});
+
+socket.on('sala_unida', (data) => {
+    miSalaActual = data.nombreSala;
+    soyCreador = data.misDatos.esCreador;
+    pantallaLobby.style.display = 'none';
+    pantallaEspera.classList.remove('oculto');
+    pantallaEspera.style.display = 'block';
+    tituloSala.innerText = `Mesa: ${data.nombreSala}`;
+
+    // NUEVO: Agregar botón para copiar enlace si no existía ya en la pantalla de espera
+    if (!document.getElementById('btn-copiar-link')) {
+        const btnCopiar = document.createElement('button');
+        btnCopiar.id = 'btn-copiar-link';
+        btnCopiar.innerText = '🔗 Copiar Link de Invitación';
+        btnCopiar.style.backgroundColor = '#f39c12';
+        btnCopiar.style.marginTop = '10px';
+        
+        btnCopiar.addEventListener('click', () => {
+            // Construimos la URL dinámica (servirá tanto en localhost como cuando esté en internet)
+            const urlInvitacion = `${window.location.origin}?sala=${encodeURIComponent(miSalaActual)}`;
+            
+            navigator.clipboard.writeText(urlInvitacion).then(() => {
+                btnCopiar.innerText = '✅ ¡Copiado al portapapeles!';
+                btnCopiar.style.backgroundColor = '#27ae60';
+                setTimeout(() => {
+                    btnCopiar.innerText = '🔗 Copiar Link de Invitación';
+                    btnCopiar.style.backgroundColor = '#f39c12';
+                }, 2000);
+            }).catch(err => {
+                alert(`No se pudo copiar automáticamente. Pásales este link: ${urlInvitacion}`);
+            });
+        });
+        
+        // Lo insertamos justo antes de la lista de jugadores
+        pantallaEspera.insertBefore(btnCopiar, listaJugadores);
+    }
+});
+
+socket.on('actualizar_jugadores', (jugadores) => {
+    listaJugadores.innerHTML = ''; 
+    jugadores.forEach(j => {
+        const li = document.createElement('li');
+        li.innerHTML = `<span>${j.esCreador ? '👑':'👤'} ${j.nombre}</span> <span>🪙 ${j.fichas}</span>`;
+        listaJugadores.appendChild(li);
+    });
+
+    if (soyCreador) {
+        btnIniciar.classList.remove('oculto');
+        btnIniciar.style.display = 'block';
+        if (jugadores.length >= 2) {
+            btnIniciar.disabled = false; btnIniciar.style.backgroundColor = "#27ae60"; btnIniciar.innerText = "¡Iniciar Partida!";
+        } else {
+            btnIniciar.disabled = true; btnIniciar.style.backgroundColor = "#e74c3c"; btnIniciar.innerText = "Esperando amigos...";
+        }
+    }
+});
+
+socket.on('partida_iniciada', (data) => {
+    pantallaEspera.style.display = 'none';
+    pantallaMesa.classList.remove('oculto');
+    pantallaMesa.style.display = 'block';
+    btnSiguienteMano.classList.add('oculto');
+    
+    const centros = document.querySelectorAll('.carta-comunitaria');
+    centros.forEach(c => { c.innerText = ''; c.style.backgroundColor = 'transparent'; c.style.border = "2px dashed rgba(255,255,255,0.3)"; });
+
+    asientosJugadores.innerHTML = ''; 
+    
+    const posiciones = [
+        { bottom: '-25px', left: '43%' }, 
+        { bottom: '25px', left: '-40px' },            
+        { top: '25px', left: '-40px' },               
+        { top: '-25px', left: '43%' },    
+        { top: '25px', right: '-40px' },              
+        { bottom: '25px', right: '-40px' }            
+    ];
+
+    data.jugadores.forEach((jugador, index) => {
+        const pos = posiciones[index];
+        const divJugador = document.createElement('div');
+        divJugador.className = 'asiento';
+        
+        if(pos.bottom) divJugador.style.bottom = pos.bottom;
+        if(pos.top) divJugador.style.top = pos.top;
+        if(pos.left) divJugador.style.left = pos.left;
+        if(pos.right) divJugador.style.right = pos.right;
+
+        const esDealer = (index === data.posiciones.dealer) ? '<span style="background:#f1c40f;color:black;padding:1px 4px;border-radius:3px;font-size:10px;font-weight:bold;margin-left:4px;">D</span>' : '';
+
+        divJugador.innerHTML = `
+            <div style="font-weight: bold; font-size: 13px;">${jugador.nombre} ${esDealer}</div>
+            <div style="color: #f1c40f; font-size: 12px;">🪙 ${jugador.fichas}</div>
+            <div class="estado-jugador" style="font-size: 10px; font-weight: bold;"></div>
+        `;
+        asientosJugadores.appendChild(divJugador);
+    });
+
+    document.getElementById('bote').innerText = `Bote: 🪙 ${data.bote}`;
+    agregarLogChat(data.mensaje, '#f1c40f');
+});
+
+socket.on('recibir_cartas_privadas', (cartas) => {
+    const contenedor = document.getElementById('contenedor-mano-privada');
+    contenedor.innerHTML = '';
+    if (cartas.length === 0) {
+        contenedor.innerHTML = '<p style="color:#e74c3c;font-weight:bold;">💀 Eliminado. Modo Espectador.</p>';
+        return;
+    }
+    const textoCartas = cartas.map(c => `${c.valor}${c.palo}`).join(' | ');
+    const miManoDiv = document.createElement('div');
+    miManoDiv.style.margin = '10px 0'; miManoDiv.style.padding = '10px'; miManoDiv.style.backgroundColor = '#27ae60'; miManoDiv.style.borderRadius = '5px'; miManoDiv.style.fontWeight = 'bold'; miManoDiv.style.fontSize = '18px';
+    miManoDiv.innerText = `[ ${textoCartas} ]`;
+    contenedor.appendChild(miManoDiv);
+});
+
+socket.on('actualizar_mesa', (data) => {
+    document.getElementById('bote').innerText = `Bote: 🪙 ${data.bote}`;
+    const divsJugadores = asientosJugadores.children;
+    
+    data.jugadores.forEach((jugador, index) => {
+        if(divsJugadores[index]) {
+            let txtEstado = '';
+            if (jugador.estado === 'retirado') txtEstado = '<span style="color:#e74c3c;">❌ Fold</span>';
+            if (jugador.estado === 'eliminado') txtEstado = '<span style="color:#95a5a6;text-decoration:line-through;">💀 Out</span>';
+            
+            divsJugadores[index].style.borderColor = (jugador.id === data.turnoActualId) ? '#2ecc71' : '#f39c12';
+            divsJugadores[index].querySelector('div:nth-child(2)').innerText = `🪙 ${jugador.fichas}`;
+            divsJugadores[index].querySelector('.estado-jugador').innerHTML = txtEstado;
+            if (jugador.estado === 'eliminado') divsJugadores[index].style.opacity = "0.4";
+        }
+    });
+
+    gestionarBotones(data.turnoActualId);
+});
+
+socket.on('mostrar_comunitarias', (data) => {
+    const centros = document.querySelectorAll('.carta-comunitaria');
+    data.cartas.forEach((carta, index) => {
+        if (centros[index]) {
+            centros[index].style.border = "1px solid white"; centros[index].style.backgroundColor = "white";
+            centros[index].style.color = (carta.palo === '♥️' || carta.palo === '♦️') ? 'red' : 'black';
+            centros[index].style.display = "flex"; centros[index].style.alignItems = "center"; centros[index].style.justifyContent = "center"; centros[index].style.fontSize = "18px"; centros[index].style.fontWeight = "bold";
+            centros[index].innerText = `${carta.valor}${carta.palo}`;
+        }
+    });
+    agregarLogChat(`Fase: ${data.fase.toUpperCase()}`, '#3498db');
+    
+    // Auto-scroll del chat para ver la fase nueva
+    const chat = document.getElementById('mensajes-chat');
+    chat.scrollTop = chat.scrollHeight;
+});
+
+socket.on('showdown', (data) => {
+    bloquearMisBotones();
+    if (data.finalTorneo) {
+        alert(`🏆 ¡FIN DEL TORNEO! Ganador: ${data.finalTorneo} 🎉`);
+        return;
+    }
+    alert(data.mensaje);
+    agregarLogChat(data.mensaje, '#e74c3c');
+    if (soyCreador) btnSiguienteMano.classList.remove('oculto');
+});
+
+socket.on('error_sala', (data) => alert("⚠️ " + data.mensaje));
+socket.on('actualizar_turno', (data) => gestionarBotones(data.jugadorId));
+
+function gestionarBotones(turnoId) {
+    const esMiTurno = (turnoId === socket.id && turnoId !== null);
+    document.getElementById('btn-fold').disabled = !esMiTurno;
+    document.getElementById('btn-call').disabled = !esMiTurno;
+    document.getElementById('btn-raise').disabled = !esMiTurno;
+    document.getElementById('controles-juego').style.opacity = esMiTurno ? "1" : "0.5";
+}
+
+function bloquearMisBotones() {
+    document.getElementById('btn-fold').disabled = true;
+    document.getElementById('btn-call').disabled = true;
+    document.getElementById('btn-raise').disabled = true;
+    document.getElementById('controles-juego').style.opacity = "0.5";
+}
+
+document.getElementById('btn-call').addEventListener('click', () => { bloquearMisBotones(); socket.emit('realizar_accion', { nombreSala: miSalaActual, accion: 'call' }); });
+document.getElementById('btn-fold').addEventListener('click', () => { bloquearMisBotones(); socket.emit('realizar_accion', { nombreSala: miSalaActual, accion: 'fold' }); });
+document.getElementById('btn-raise').addEventListener('click', () => {
+    const monto = prompt("¿Monto a subir?");
+    if (monto && !isNaN(monto) && parseInt(monto) > 0) {
+        bloquearMisBotones();
+        socket.emit('realizar_accion', { nombreSala: miSalaActual, accion: 'raise', monto: parseInt(monto) });
+    }
+});
+
+// CHAT SYSTEM
+document.getElementById('btn-enviar-chat').addEventListener('click', enviarMensajeChat);
+document.getElementById('input-chat').addEventListener('keypress', (e) => { if(e.key === 'Enter') enviarMensajeChat(); });
+
+function enviarMensajeChat() {
+    const input = document.getElementById('input-chat');
+    if (input.value.trim() !== '') {
+        socket.emit('enviar_mensaje', { nombreSala: miSalaActual, mensaje: input.value });
+        input.value = '';
+    }
+}
+
+socket.on('nuevo_mensaje', (data) => {
+    const chat = document.getElementById('mensajes-chat');
+    const msj = document.createElement('div');
+    msj.innerHTML = `<strong>${data.autor}:</strong> ${data.texto}`;
+    chat.appendChild(msj);
+    chat.scrollTop = chat.scrollHeight;
+});
+
+function agregarLogChat(texto, color) {
+    const chat = document.getElementById('mensajes-chat');
+    const aviso = document.createElement('div');
+    aviso.style.color = color;
+    aviso.innerText = `>> ${texto}`;
+    chat.appendChild(aviso);
+    chat.scrollTop = chat.scrollHeight;
+}
+    // CREAR SALA
+    document.getElementById('btn-crear').addEventListener('click', () => {
+        const datos = {
+            nombreJugador: document.getElementById('nombreJugador').value.trim(),
+            nombreSala: document.getElementById('nombreSala').value.trim(),
+            password: document.getElementById('password').value,
+            saldoInicial: document.getElementById('saldo').value || 1000 
+        };
+        if (!datos.nombreJugador || !datos.nombreSala) return alert("Falta completar campos.");
+        socket.emit('crear_sala', datos);
+    });
+
+    // UNIRSE A SALA
+    document.getElementById('btn-unirse').addEventListener('click', () => {
+        const datos = {
+            nombreJugador: document.getElementById('nombreJugador').value.trim(),
+            nombreSala: document.getElementById('nombreSala').value.trim(),
+            password: document.getElementById('password').value
+        };
+        if (!datos.nombreJugador || !datos.nombreSala) return alert("Falta completar campos.");
+        socket.emit('unirse_sala', datos);
+    });
+
+    btnIniciar.addEventListener('click', () => socket.emit('iniciar_partida', miSalaActual));
+    btnSiguienteMano.addEventListener('click', () => {
+        btnSiguienteMano.classList.add('oculto');
+        socket.emit('siguiente_mano', miSalaActual);
+    });
+
+    socket.on('sala_unida', (data) => {
+        miSalaActual = data.nombreSala;
+        soyCreador = data.misDatos.esCreador;
+        pantallaLobby.style.display = 'none';
+        pantallaEspera.classList.remove('oculto');
+        pantallaEspera.style.display = 'block';
+        tituloSala.innerText = `Mesa: ${data.nombreSala}`;
+    });
+
+    socket.on('actualizar_jugadores', (jugadores) => {
+        listaJugadores.innerHTML = ''; 
+        jugadores.forEach(j => {
+            const li = document.createElement('li');
+            li.innerHTML = `<span>${j.esCreador ? '👑':'👤'} ${j.nombre}</span> <span>🪙 ${j.fichas}</span>`;
+            listaJugadores.appendChild(li);
+        });
+
+        if (soyCreador) {
+            btnIniciar.classList.remove('oculto');
+            btnIniciar.style.display = 'block';
+            if (jugadores.length >= 2) {
+                btnIniciar.disabled = false; btnIniciar.style.backgroundColor = "#27ae60"; btnIniciar.innerText = "¡Iniciar Partida!";
+            } else {
+                btnIniciar.disabled = true; btnIniciar.style.backgroundColor = "#e74c3c"; btnIniciar.innerText = "Esperando amigos...";
+            }
+        }
+    });
+
+    socket.on('partida_iniciada', (data) => {
+        pantallaEspera.style.display = 'none';
+        pantallaMesa.classList.remove('oculto');
+        pantallaMesa.style.display = 'block';
+        btnSiguienteMano.classList.add('oculto');
+        
+        const centros = document.querySelectorAll('.carta-comunitaria');
+        centros.forEach(c => { c.innerText = ''; c.style.backgroundColor = 'transparent'; c.style.border = "2px dashed rgba(255,255,255,0.3)"; });
+
+        asientosJugadores.innerHTML = ''; 
+        
+        // Coordenadas fijas distribuidas alrededor del óvalo verde
+        const posiciones = [
+            { bottom: '-25px', left: '43%' }, 
+            { bottom: '25px', left: '-40px' },            
+            { top: '25px', left: '-40px' },               
+            { top: '-25px', left: '43%' },    
+            { top: '25px', right: '-40px' },              
+            { bottom: '25px', right: '-40px' }            
+        ];
+
+        data.jugadores.forEach((jugador, index) => {
+            const pos = posiciones[index];
+            const divJugador = document.createElement('div');
+            divJugador.className = 'asiento';
+            
+            if(pos.bottom) divJugador.style.bottom = pos.bottom;
+            if(pos.top) divJugador.style.top = pos.top;
+            if(pos.left) divJugador.style.left = pos.left;
+            if(pos.right) divJugador.style.right = pos.right;
+
+            const esDealer = (index === data.posiciones.dealer) ? '<span style="background:#f1c40f;color:black;padding:1px 4px;border-radius:3px;font-size:10px;font-weight:bold;margin-left:4px;">D</span>' : '';
+
+            divJugador.innerHTML = `
+                <div style="font-weight: bold; font-size: 13px;">${jugador.nombre} ${esDealer}</div>
+                <div style="color: #f1c40f; font-size: 12px;">🪙 ${jugador.fichas}</div>
+                <div class="estado-jugador" style="font-size: 10px; font-weight: bold;"></div>
+            `;
+            asientosJugadores.appendChild(divJugador);
+        });
+
+        document.getElementById('bote').innerText = `Bote: 🪙 ${data.bote}`;
+        agregarLogChat(data.mensaje, '#f1c40f');
+    });
+
+    socket.on('recibir_cartas_privadas', (cartas) => {
+        const contenedor = document.getElementById('contenedor-mano-privada');
+        contenedor.innerHTML = '';
+        if (cartas.length === 0) {
+            contenedor.innerHTML = '<p style="color:#e74c3c;font-weight:bold;">💀 Eliminado. Modo Espectador.</p>';
+            return;
+        }
+        const textoCartas = cartas.map(c => `${c.valor}${c.palo}`).join(' | ');
+        const miManoDiv = document.createElement('div');
+        miManoDiv.style.margin = '10px 0'; miManoDiv.style.padding = '10px'; miManoDiv.style.backgroundColor = '#27ae60'; miManoDiv.style.borderRadius = '5px'; miManoDiv.style.fontWeight = 'bold'; miManoDiv.style.fontSize = '18px';
+        miManoDiv.innerText = `[ ${textoCartas} ]`;
+        contenedor.appendChild(miManoDiv);
+    });
+
+    socket.on('actualizar_mesa', (data) => {
+        document.getElementById('bote').innerText = `Bote: 🪙 ${data.bote}`;
+        const divsJugadores = asientosJugadores.children;
+        
+        data.jugadores.forEach((jugador, index) => {
+            if(divsJugadores[index]) {
+                let txtEstado = '';
+                if (jugador.estado === 'retirado') txtEstado = '<span style="color:#e74c3c;">❌ Fold</span>';
+                if (jugador.estado === 'eliminado') txtEstado = '<span style="color:#95a5a6;text-decoration:line-through;">💀 Out</span>';
+                
+                divsJugadores[index].style.borderColor = (jugador.id === data.turnoActualId) ? '#2ecc71' : '#f39c12';
+                divsJugadores[index].querySelector('div:nth-child(2)').innerText = `🪙 ${jugador.fichas}`;
+                divsJugadores[index].querySelector('.estado-jugador').innerHTML = txtEstado;
+                if (jugador.estado === 'eliminado') divsJugadores[index].style.opacity = "0.4";
+            }
+        });
+
+        gestionarBotones(data.turnoActualId);
+    });
+
+    socket.on('mostrar_comunitarias', (data) => {
+        const centros = document.querySelectorAll('.carta-comunitaria');
+        data.cartas.forEach((carta, index) => {
+            if (centros[index]) {
+                centros[index].style.border = "1px solid white"; centros[index].style.backgroundColor = "white";
+                centros[index].style.color = (carta.palo === '♥️' || carta.palo === '♦️') ? 'red' : 'black';
+                centros[index].style.display = "flex"; centros[index].style.alignItems = "center"; centros[index].style.justifyContent = "center"; centros[index].style.fontSize = "18px"; centros[index].style.fontWeight = "bold";
+                centros[index].innerText = `${carta.valor}${carta.palo}`;
+            }
+        });
+        agregarLogChat(`Fase: ${data.fase.toUpperCase()}`, '#3498db');
+    });
+
+    socket.on('showdown', (data) => {
+        bloquearMisBotones();
+        if (data.finalTorneo) {
+            alert(`🏆 ¡FIN DEL TORNEO! Ganador: ${data.finalTorneo} 🎉`);
+            return;
+        }
+        alert(data.mensaje);
+        agregarLogChat(data.mensaje, '#e74c3c');
+        if (soyCreador) btnSiguienteMano.classList.remove('oculto');
+    });
+
+    socket.on('error_sala', (data) => alert("⚠️ " + data.mensaje));
+    socket.on('actualizar_turno', (data) => gestionarBotones(data.jugadorId));
+
+    function gestionarBotones(turnoId) {
+        const esMiTurno = (turnoId === socket.id && turnoId !== null);
+        document.getElementById('btn-fold').disabled = !esMiTurno;
+        document.getElementById('btn-call').disabled = !esMiTurno;
+        document.getElementById('btn-raise').disabled = !esMiTurno;
+        document.getElementById('controles-juego').style.opacity = esMiTurno ? "1" : "0.5";
+    }
+
+    function bloquearMisBotones() {
+        document.getElementById('btn-fold').disabled = true;
+        document.getElementById('btn-call').disabled = true;
+        document.getElementById('btn-raise').disabled = true;
+        document.getElementById('controles-juego').style.opacity = "0.5";
+    }
+
+    document.getElementById('btn-call').addEventListener('click', () => { bloquearMisBotones(); socket.emit('realizar_accion', { nombreSala: miSalaActual, accion: 'call' }); });
+    document.getElementById('btn-fold').addEventListener('click', () => { bloquearMisBotones(); socket.emit('realizar_accion', { nombreSala: miSalaActual, accion: 'fold' }); });
+    document.getElementById('btn-raise').addEventListener('click', () => {
+        const monto = prompt("¿Monto a subir?");
+        if (monto && !isNaN(monto) && parseInt(monto) > 0) {
+            bloquearMisBotones();
+            socket.emit('realizar_accion', { nombreSala: miSalaActual, accion: 'raise', monto: parseInt(monto) });
+        }
+    });
+
+    // CHAT SYSTEM
+    document.getElementById('btn-enviar-chat').addEventListener('click', enviarMensajeChat);
+    document.getElementById('input-chat').addEventListener('keypress', (e) => { if(e.key === 'Enter') enviarMensajeChat(); });
+
+    function enviarMensajeChat() {
+        const input = document.getElementById('input-chat');
+        if (input.value.trim() !== '') {
+            socket.emit('enviar_mensaje', { nombreSala: miSalaActual, mensaje: input.value });
+            input.value = '';
+        }
+    }
+
+    socket.on('nuevo_mensaje', (data) => {
+        const chat = document.getElementById('mensajes-chat');
+        const msj = document.createElement('div');
+        msj.innerHTML = `<strong>${data.autor}:</strong> ${data.texto}`;
+        chat.appendChild(msj);
+        chat.scrollTop = chat.scrollHeight;
+    });
+
+    function agregarLogChat(texto, color) {
+        const chat = document.getElementById('mensajes-chat');
+        const aviso = document.createElement('div');
+        aviso.style.color = color;
+        aviso.innerText = `>> ${texto}`;
+        chat.appendChild(aviso);
+        chat.scrollTop = chat.scrollHeight;
+    }
+    </script>
+</body>
+</html>
